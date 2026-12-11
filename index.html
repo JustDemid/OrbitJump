@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbit Jump — Прыгай по Орбитам!</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a1a;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+            cursor: pointer;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #score {
+            color: #0ff;
+            font-size: 48px;
+            font-weight: bold;
+            text-shadow: 0 0 20px #0ff, 0 0 40px #0ff;
+            letter-spacing: 3px;
+        }
+
+        #best-score {
+            color: #ff0;
+            font-size: 16px;
+            margin-top: 5px;
+            text-shadow: 0 0 10px #ff0;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(10, 10, 26, 0.92);
+            z-index: 20;
+            transition: opacity 0.4s;
+        }
+
+        #overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #overlay h1 {
+            color: #fff;
+            font-size: 52px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 30px #0ff, 0 0 60px #08f;
+            letter-spacing: 5px;
+        }
+
+        #overlay .subtitle {
+            color: #0ff;
+            font-size: 18px;
+            margin-bottom: 30px;
+            opacity: 0.8;
+        }
+
+        .difficulty-selector {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .diff-btn {
+            background: transparent;
+            border: 2px solid;
+            padding: 14px 35px;
+            font-size: 18px;
+            cursor: pointer;
+            border-radius: 30px;
+            transition: all 0.3s;
+            font-family: inherit;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        .diff-btn:hover {
+            transform: scale(1.08);
+        }
+
+        .diff-btn.easy {
+            border-color: #0f0;
+            color: #0f0;
+            text-shadow: 0 0 10px #0f0;
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.2);
+        }
+        .diff-btn.easy:hover {
+            background: rgba(0, 255, 0, 0.15);
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.5);
+        }
+
+        .diff-btn.normal {
+            border-color: #ff0;
+            color: #ff0;
+            text-shadow: 0 0 10px #ff0;
+            box-shadow: 0 0 15px rgba(255, 255, 0, 0.2);
+        }
+        .diff-btn.normal:hover {
+            background: rgba(255, 255, 0, 0.15);
+            box-shadow: 0 0 30px rgba(255, 255, 0, 0.5);
+        }
+
+        .diff-btn.hard {
+            border-color: #f44;
+            color: #f44;
+            text-shadow: 0 0 10px #f44;
+            box-shadow: 0 0 15px rgba(255, 68, 68, 0.2);
+        }
+        .diff-btn.hard:hover {
+            background: rgba(255, 68, 68, 0.15);
+            box-shadow: 0 0 30px rgba(255, 68, 68, 0.5);
+        }
+
+        .game-over-info {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .game-over-info .final-score {
+            color: #fff;
+            font-size: 36px;
+            font-weight: bold;
+            text-shadow: 0 0 15px #fff;
+        }
+
+        .game-over-info .final-best {
+            color: #ff0;
+            font-size: 18px;
+            margin-top: 8px;
+            text-shadow: 0 0 10px #ff0;
+        }
+
+        .game-over-info .new-record {
+            color: #f0f;
+            font-size: 22px;
+            font-weight: bold;
+            text-shadow: 0 0 15px #f0f;
+            animation: pulse 0.5s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { opacity: 0.7; transform: scale(1); }
+            to { opacity: 1; transform: scale(1.1); }
+        }
+
+        .controls-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(0, 255, 255, 0.2);
+            border-radius: 15px;
+            padding: 20px 30px;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .controls-box .key {
+            display: inline-block;
+            background: rgba(0, 255, 255, 0.15);
+            border: 1px solid #0ff;
+            border-radius: 8px;
+            padding: 5px 15px;
+            color: #0ff;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 0 5px;
+        }
+
+        .controls-box p {
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 15px;
+            line-height: 2;
+        }
+
+        .controls-box .emoji {
+            font-size: 20px;
+        }
+
+        #hint {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 14px;
+            z-index: 10;
+            pointer-events: none;
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="game"></canvas>
+    
+    <div id="ui">
+        <div id="score">0</div>
+        <div id="best-score">Лучший: 0</div>
+    </div>
+
+    <div id="hint">Кликни или нажми Пробел чтобы прыгнуть!</div>
+
+    <div id="overlay">
+        <h1>🪐 ORBIT JUMP</h1>
+        <div class="subtitle">Прыгай между орбитами и собирай звёзды!</div>
+        
+        <div class="game-over-info" id="game-over-info" style="display:none">
+            <div class="final-score" id="final-score">0</div>
+            <div class="final-best" id="final-best">Лучший: 0</div>
+            <div class="new-record" id="new-record" style="display:none">🏆 НОВЫЙ РЕКОРД! 🏆</div>
+        </div>
+        
+        <div class="difficulty-selector">
+            <button class="diff-btn easy" onclick="startGame('easy')">🟢 Легко</button>
+            <button class="diff-btn normal" onclick="startGame('normal')">🟡 Нормально</button>
+            <button class="diff-btn hard" onclick="startGame('hard')">🔴 Сложно</button>
+        </div>
+
+        <div class="controls-box">
+            <p>
+                <span class="key">КЛИК</span> или <span class="key">ПРОБЕЛ</span> — прыжок на следующую орбиту
+            </p>
+            <p>
+                <span class="emoji">⭐</span> Собирай звёзды — получай очки!
+            </p>
+            <p>
+                <span class="emoji">🔴</span> Уклоняйся от красных препятствий!
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const bestScoreEl = document.getElementById('best-score');
+        const overlay = document.getElementById('overlay');
+        const finalScoreEl = document.getElementById('final-score');
+        const finalBestEl = document.getElementById('final-best');
+        const newRecordEl = document.getElementById('new-record');
+        const gameOverInfo = document.getElementById('game-over-info');
+        const hintEl = document.getElementById('hint');
+
+        let W, H, centerX, centerY;
+
+        function resize() {
+            W = canvas.width = window.innerWidth;
+            H = canvas.height = window.innerHeight;
+            centerX = W / 2;
+            centerY = H / 2;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        // ==================== GAME CONFIG ====================
+        const DIFFICULTIES = {
+            easy: {
+                label: 'Легко',
+                speed: 0.012,          // Скорость вращения
+                obstacleCount: 2,       // Начальное кол-во препятствий
+                maxObstacles: 5,        // Максимум препятствий
+                obstacleSpeed: 0,       // Скорость движения препятствий
+                starCount: 4,           // Кол-во звёзд
+                orbitCount: 4,          // Кол-во орбит
+                orbitSpacing: 60,       // Расстояние между орбитами
+                baseOrbit: 80,          // Радиус первой орбиты
+                spawnRate: 600,         // Частота спавна новых препятствий (каждые N кадров)
+                jumpSmoothness: 0.12    // Плавность прыжка
+            },
+            normal: {
+                label: 'Нормально',
+                speed: 0.018,
+                obstacleCount: 3,
+                maxObstacles: 8,
+                obstacleSpeed: 0.005,
+                starCount: 3,
+                orbitCount: 4,
+                orbitSpacing: 55,
+                baseOrbit: 80,
+                spawnRate: 400,
+                jumpSmoothness: 0.1
+            },
+            hard: {
+                label: 'Сложно',
+                speed: 0.025,
+                obstacleCount: 5,
+                maxObstacles: 12,
+                obstacleSpeed: 0.01,
+                starCount: 3,
+                orbitCount: 5,
+                orbitSpacing: 50,
+                baseOrbit: 70,
+                spawnRate: 250,
+                jumpSmoothness: 0.08
+            }
+        };
+
+        let config = DIFFICULTIES.normal;
+        let currentDifficulty = 'normal';
+
+        // ==================== GAME STATE ====================
+        let gameRunning = false;
+        let score = 0;
+        let bestScores = {
+            easy: parseInt(localStorage.getItem('orbitJumpBest_easy') || '0'),
+            normal: parseInt(localStorage.getItem('orbitJumpBest_normal') || '0'),
+            hard: parseInt(localStorage.getItem('orbitJumpBest_hard') || '0')
+        };
+        let gameTime = 0;
+        let shakeAmount = 0;
+
+        // Player
+        let player = {
+            angle: 0,
+            orbitIndex: 1,
+            targetOrbitIndex: 1,
+            currentRadius: 0,
+            targetRadius: 0,
+            radius: 10,
+            trail: []
+        };
+
+        // Game entities
+        let stars = [];
+        let obstacles = [];
+        let particles = [];
+        let bgStars = [];
+
+        // ==================== INIT ====================
+        function initBgStars() {
+            bgStars = [];
+            for (let i = 0; i < 120; i++) {
+                bgStars.push({
+                    x: Math.random() * W,
+                    y: Math.random() * H,
+                    size: Math.random() * 2 + 0.5,
+                    alpha: Math.random() * 0.6 + 0.2,
+                    speed: Math.random() * 0.02 + 0.005
+                });
+            }
+        }
+        initBgStars();
+
+        function getOrbitRadius(index) {
+            return config.baseOrbit + index * config.orbitSpacing;
+        }
+
+        function spawnStar() {
+            const orbitIdx = Math.floor(Math.random() * config.orbitCount);
+            const angle = player.angle + Math.PI * 0.5 + Math.random() * Math.PI;
+            stars.push({
+                orbitIndex: orbitIdx,
+                angle: angle,
+                radius: getOrbitRadius(orbitIdx),
+                size: 14,
+                pulse: Math.random() * Math.PI * 2,
+                collected: false
+            });
+        }
+
+        function spawnObstacle() {
+            if (obstacles.length >= config.maxObstacles) return;
+            
+            const orbitIdx = Math.floor(Math.random() * config.orbitCount);
+            // Spawn ahead of player
+            const angle = player.angle + Math.PI + Math.random() * Math.PI;
+            const arcLength = 0.3 + Math.random() * 0.4;
+            
+            obstacles.push({
+                orbitIndex: orbitIdx,
+                angle: angle,
+                radius: getOrbitRadius(orbitIdx),
+                arcLength: arcLength,
+                speed: config.obstacleSpeed * (Math.random() < 0.5 ? 1 : -1)
+            });
+        }
+
+        function createParticles(x, y, color, count = 12) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 5 + 2;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1,
+                    decay: Math.random() * 0.03 + 0.02,
+                    size: Math.random() * 4 + 2,
+                    color
+                });
+            }
+        }
+
+        function createExplosion(x, y) {
+            const colors = ['#f44', '#ff0', '#f80', '#fff', '#0ff'];
+            for (let i = 0; i < 40; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 8 + 2;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1,
+                    decay: Math.random() * 0.015 + 0.008,
+                    size: Math.random() * 6 + 2,
+                    color: colors[Math.floor(Math.random() * colors.length)]
+                });
+            }
+        }
+
+        // ==================== GAME FLOW ====================
+        function startGame(difficulty) {
+            currentDifficulty = difficulty;
+            config = DIFFICULTIES[difficulty];
+            
+            gameRunning = true;
+            score = 0;
+            gameTime = 0;
+            shakeAmount = 0;
+            
+            player.angle = 0;
+            player.orbitIndex = 1;
+            player.targetOrbitIndex = 1;
+            player.currentRadius = getOrbitRadius(1);
+            player.targetRadius = getOrbitRadius(1);
+            player.trail = [];
+            
+            stars = [];
+            obstacles = [];
+            particles = [];
+            
+            // Spawn initial entities
+            for (let i = 0; i < config.starCount; i++) spawnStar();
+            for (let i = 0; i < config.obstacleCount; i++) spawnObstacle();
+            
+            overlay.classList.add('hidden');
+            gameOverInfo.style.display = 'none';
+            hintEl.style.display = 'block';
+            scoreEl.textContent = '0';
+            bestScoreEl.textContent = `Лучший (${config.label}): ${bestScores[difficulty]}`;
+        }
+
+        function jumpOrbit() {
+            if (!gameRunning) return;
+            
+            // Jump to next orbit (cycle back to 0 if at max)
+            player.targetOrbitIndex = (player.orbitIndex + 1) % config.orbitCount;
+            player.targetRadius = getOrbitRadius(player.targetOrbitIndex);
+            
+            // Particles at jump
+            const pos = getPlayerPos();
+            createParticles(pos.x, pos.y, '#0ff', 6);
+            
+            // Hide hint after first jump
+            hintEl.style.display = 'none';
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            const pos = getPlayerPos();
+            createExplosion(pos.x, pos.y);
+            shakeAmount = 20;
+            
+            let isNewRecord = false;
+            if (score > bestScores[currentDifficulty]) {
+                bestScores[currentDifficulty] = score;
+                localStorage.setItem(`orbitJumpBest_${currentDifficulty}`, score.toString());
+                isNewRecord = true;
+            }
+            
+            setTimeout(() => {
+                overlay.classList.remove('hidden');
+                overlay.querySelector('h1').textContent = '💥 GAME OVER';
+                overlay.querySelector('.subtitle').textContent = '';
+                
+                gameOverInfo.style.display = 'block';
+                finalScoreEl.textContent = `Очки: ${score}`;
+                finalBestEl.textContent = `Лучший (${config.label}): ${bestScores[currentDifficulty]}`;
+                newRecordEl.style.display = isNewRecord ? 'block' : 'none';
+                
+                bestScoreEl.textContent = `Лучший (${config.label}): ${bestScores[currentDifficulty]}`;
+            }, 600);
+        }
+
+        // ==================== PLAYER ====================
+        function getPlayerPos() {
+            return {
+                x: centerX + Math.cos(player.angle) * player.currentRadius,
+                y: centerY + Math.sin(player.angle) * player.currentRadius,
+                radius: player.currentRadius
+            };
+        }
+
+        // ==================== UPDATE ====================
+        function update() {
+            if (!gameRunning) return;
+            
+            gameTime++;
+            
+            // Rotate player
+            player.angle += config.speed;
+            
+            // Smooth orbit transition
+            const diff = player.targetRadius - player.currentRadius;
+            player.currentRadius += diff * config.jumpSmoothness;
+            
+            if (Math.abs(diff) < 1) {
+                player.orbitIndex = player.targetOrbitIndex;
+                player.currentRadius = player.targetRadius;
+            }
+            
+            // Trail
+            const pos = getPlayerPos();
+            player.trail.push({ x: pos.x, y: pos.y, life: 1 });
+            if (player.trail.length > 15) player.trail.shift();
+            player.trail.forEach(t => t.life -= 0.07);
+            player.trail = player.trail.filter(t => t.life > 0);
+            
+            // Update stars
+            stars.forEach(star => {
+                star.pulse += 0.06;
+            });
+            
+            // Update obstacles
+            obstacles.forEach(obs => {
+                obs.angle += obs.speed;
+            });
+            
+            // Check star collection
+            stars = stars.filter(star => {
+                if (star.collected) return false;
+                
+                const starX = centerX + Math.cos(star.angle) * star.radius;
+                const starY = centerY + Math.sin(star.angle) * star.radius;
+                const dx = pos.x - starX;
+                const dy = pos.y - starY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                
+                if (dist < 22) {
+                    star.collected = true;
+                    score += 10;
+                    scoreEl.textContent = score;
+                    createParticles(starX, starY, '#ff0', 10);
+                    
+                    // Respawn star
+                    setTimeout(() => { if (gameRunning) spawnStar(); }, 800);
+                    return false;
+                }
+                return true;
+            });
+            
+            // Check obstacle collision
+            obstacles.forEach(obs => {
+                const orbitDiff = Math.abs(player.currentRadius - obs.radius);
+                if (orbitDiff > 18) return;
+                
+                // Check angle
+                let pAngle = ((player.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                let oStart = ((obs.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                let oEnd = ((obs.angle + obs.arcLength) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+                
+                let inArc = false;
+                if (oEnd > oStart) {
+                    inArc = pAngle >= oStart && pAngle <= oEnd;
+                } else {
+                    inArc = pAngle >= oStart || pAngle <= oEnd;
+                }
+                
+                if (inArc) {
+                    gameOver();
+                }
+            });
+            
+            // Spawn new obstacles over time
+            if (gameTime % config.spawnRate === 0) {
+                spawnObstacle();
+            }
+            
+            // Keep star count
+            if (stars.length < config.starCount) {
+                spawnStar();
+            }
+            
+            // Bonus score over time
+            if (gameTime % 120 === 0) {
+                score += 1;
+                scoreEl.textContent = score;
+            }
+            
+            // Update particles
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.97;
+                p.vy *= 0.97;
+                p.life -= p.decay;
+            });
+            particles = particles.filter(p => p.life > 0);
+            
+            // Shake decay
+            if (shakeAmount > 0) shakeAmount *= 0.9;
+        }
+
+        // ==================== DRAW ====================
+        function draw() {
+            ctx.clearRect(0, 0, W, H);
+            
+            ctx.save();
+            if (shakeAmount > 0.5) {
+                ctx.translate(
+                    (Math.random() - 0.5) * shakeAmount,
+                    (Math.random() - 0.5) * shakeAmount
+                );
+            }
+            
+            // Background
+            const bgGrad = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(W, H) * 0.6);
+            bgGrad.addColorStop(0, '#1a1a3e');
+            bgGrad.addColorStop(0.5, '#0f0f2a');
+            bgGrad.addColorStop(1, '#0a0a1a');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, W, H);
+            
+            // Background stars
+            bgStars.forEach(star => {
+                star.alpha = 0.3 + Math.sin(Date.now() * star.speed) * 0.3;
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+                ctx.fill();
+            });
+            
+            // Center planet
+            const planetGrad = ctx.createRadialGradient(centerX - 8, centerY - 8, 0, centerX, centerY, 40);
+            planetGrad.addColorStop(0, '#6cf');
+            planetGrad.addColorStop(0.5, '#38a');
+            planetGrad.addColorStop(1, '#146');
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 35, 0, Math.PI * 2);
+            ctx.fillStyle = planetGrad;
+            ctx.fill();
+            
+            // Planet glow
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 42, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(100, 200, 255, 0.3)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Draw orbits
+            for (let i = 0; i < config.orbitCount; i++) {
+                const r = getOrbitRadius(i);
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
+                ctx.strokeStyle = `hsla(${180 + i * 25}, 80%, 60%, 0.2)`;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([8, 12]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+            
+            // Draw stars (collectibles)
+            stars.forEach(star => {
+                const sx = centerX + Math.cos(star.angle) * star.radius;
+                const sy = centerY + Math.sin(star.angle) * star.radius;
+                const pulseSize = star.size + Math.sin(star.pulse) * 3;
+                
+                // Glow
+                ctx.beginPath();
+                ctx.arc(sx, sy, pulseSize + 8, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 0, 0.15)';
+                ctx.fill();
+                
+                // Star shape
+                drawStarShape(sx, sy, 5, pulseSize, pulseSize * 0.45, '#ffd700');
+            });
+            
+            // Draw obstacles
+            obstacles.forEach(obs => {
+                // Outer glow
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, obs.radius, obs.angle, obs.angle + obs.arcLength);
+                ctx.strokeStyle = 'rgba(255, 50, 50, 0.3)';
+                ctx.lineWidth = 16;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+                
+                // Main obstacle
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, obs.radius, obs.angle, obs.angle + obs.arcLength);
+                ctx.strokeStyle = '#f44';
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.shadowColor = '#f00';
+                ctx.shadowBlur = 15;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            });
+            
+            // Draw player trail
+            player.trail.forEach(t => {
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, player.radius * t.life * 0.7, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(0, 255, 255, ${t.life * 0.3})`;
+                ctx.fill();
+            });
+            
+            // Draw player
+            if (gameRunning || shakeAmount > 1) {
+                const pos = getPlayerPos();
+                
+                // Outer glow
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, player.radius + 10, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 255, 255, 0.15)';
+                ctx.fill();
+                
+                // Player body
+                const playerGrad = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, player.radius);
+                playerGrad.addColorStop(0, '#fff');
+                playerGrad.addColorStop(0.4, '#0ff');
+                playerGrad.addColorStop(1, '#08f');
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, player.radius, 0, Math.PI * 2);
+                ctx.fillStyle = playerGrad;
+                ctx.shadowColor = '#0ff';
+                ctx.shadowBlur = 25;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                
+                // Arrow indicator showing jump direction
+                if (gameRunning) {
+                    const nextR = getOrbitRadius((player.orbitIndex + 1) % config.orbitCount);
+                    const arrowDist = player.currentRadius + (nextR - player.currentRadius) * 0.5;
+                    const arrowAngle = player.angle + 0.3;
+                    const ax = centerX + Math.cos(arrowAngle) * arrowDist;
+                    const ay = centerY + Math.sin(arrowAngle) * arrowDist;
+                    
+                    ctx.beginPath();
+                    ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(0, 255, 255, ${0.3 + Math.sin(Date.now() * 0.005) * 0.2})`;
+                    ctx.fill();
+                }
+            }
+            
+            // Draw particles
+            particles.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            });
+            
+            ctx.restore();
+        }
+
+        function drawStarShape(cx, cy, spikes, outerR, innerR, color) {
+            let rot = Math.PI / 2 * 3;
+            const step = Math.PI / spikes;
+            
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - outerR);
+            for (let i = 0; i < spikes; i++) {
+                ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+                rot += step;
+            }
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 12;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        // ==================== GAME LOOP ====================
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==================== INPUT ====================
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                jumpOrbit();
+            }
+        });
+
+        canvas.addEventListener('click', () => {
+            jumpOrbit();
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            jumpOrbit();
+        }, { passive: false });
+
+        // ==================== START ====================
+        // Set initial best score display
+        bestScoreEl.textContent = `Лучший: ${Math.max(bestScores.easy, bestScores.normal, bestScores.hard)}`;
+        
+        // Initial config for background rendering
+        config = DIFFICULTIES.normal;
+        player.currentRadius = getOrbitRadius(1);
+        player.targetRadius = getOrbitRadius(1);
+        
+        gameLoop();
+    </script>
+</body>
+</html>
